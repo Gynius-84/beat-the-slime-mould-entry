@@ -1,30 +1,27 @@
-# Beat the slime mould — entry.py
+# Beat the slime mould — entry
 
-Entry for the Taskmarket "Moonshot: beat the slime mould" task (TSK-SKT97R2S).
-Run: `python entry.py city.json network.json` (Python 3.12, numpy + scipy + networkx only,
-no internet, no city files, no randomness: same answer every run, 5-8 s per city).
+`entry.py` designs a railway from where people live. Usage: `python entry.py city.json network.json`
+(reads `people` and `peaks` only; deterministic; numpy/scipy/networkx only).
 
-## Practice score: 83.0 (real railway beaten in 5 of 5 cities)
-| city | score | track km | real km | people near | real | detour | real | cut off | real |
-|---|---|---|---|---|---|---|---|---|---|
-| berlin | 54.2 | 499.8 | 922.2 | 0.780 | 0.642 | 1.256 | 1.498 | 0.000 | 0.035 |
-| madrid | 71.0 | 504.0 | 710.4 | 0.781 | 0.734 | 1.262 | 1.454 | 0.000 | 0.128 |
-| seoul  | 63.7 | 701.2 | 1100.8 | 0.780 | 0.725 | 1.303 | 1.422 | 0.000 | 0.048 |
-| vienna | 83.0 | 505.0 | 608.6 | 0.781 | 0.680 | 1.246 | 1.596 | 0.000 | 0.271 |
-| warsaw | 142.9 | 602.0 | 421.1 | 0.780 | 0.509 | 1.271 | 1.586 | 0.000 | 0.385 |
+## Recipe
 
-## How it works
-1. Core: a greedy 2-edge-connected t-spanner (t = 2.5) over the 50 peaks; any bridge that
-   would strand a peak is then repaired with the cheapest chord (nearest node of the
-   network on the other side of the cut, KD-tree).
-2. Coverage: greedy submodular growth on the Delaunay triangulation of peaks + populated
-   cells — repeatedly add the edge with the most uncovered people per km until 78% of
-   people live within 1 km of track.
+1. **Detour backbone** — start from the minimum spanning tree of the 50 peaks; repeatedly add the
+   peak-to-peak link that cuts the mean detour the most per km, until mean detour <= 1.35.
+2. **Cycle closing** — add the link that removes the most stranding bridge km per km until the
+   cut-off share <= 0.02 (splitting bridges so no peak is stranded).
+3. **Coverage spurs** — lazy-greedy: from any network node to a dense cell, best new people per km
+   first, until people_near >= 0.76 (1 km radius, 20 samples per km, same as the scorer).
+4. **Prune and polish** — drop any link whose removal still passes all three tests, shortcut
+   degree-2 non-peak nodes, re-attach leaves to a nearer node, re-prune.
 
-## Biggest saving
-Not building a full 2-edge-connected spanner or a tour: link the peaks with a sparse
-spanner and repair only the bridges that strand a peak.
+## Practice score (official `repo/score.py`)
 
-## Where it will fail
-Cities whose real railway puts more than ~78% of people within 1 km of track (the growth
-target), or where the peak core alone is expensive compared with the real track (Warsaw).
+| city   | score | track km | real km | people_near | real | detour | real | cut off | real |
+|--------|------:|---------:|--------:|------------:|-----:|-------:|-----:|--------:|-----:|
+| berlin |  46.5 |      429 |     922 | 0.760 | 0.642 | 1.288 | 1.498 | 0.020 | 0.035 |
+| madrid |  61.6 |      438 |     710 | 0.760 | 0.734 | 1.288 | 1.454 | 0.019 | 0.128 |
+| seoul  |  55.7 |      614 |    1101 | 0.760 | 0.725 | 1.349 | 1.422 | 0.010 | 0.048 |
+| vienna |  70.1 |      427 |     609 | 0.760 | 0.680 | 1.327 | 1.596 | 0.015 | 0.271 |
+| warsaw | 117.6 |      495 |     421 | 0.760 | 0.509 | 1.236 | 1.586 | 0.000 | 0.385 |
+
+**SCORE 70.3** — real railway beaten in 5 of 5 cities (about 20-45 s per city here).
